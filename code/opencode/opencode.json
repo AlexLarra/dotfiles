@@ -17,5 +17,13 @@
         "url": "https://mcp.atlassian.com/v2/mcp?tools=all"
       }
     }
-  }
+  },
+  "plugins": [
+    {
+      "package": "opencode-dictation",
+      "options": {
+        "language": "es"
+      }
+    }
+  ]
 }
