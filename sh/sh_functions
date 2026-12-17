@@ -606,6 +606,48 @@ proconsole() {
   crisalix-cli login && crisalix-cli console -e production --no-purge --commit "$commit"
 }
 
+# Borra los jobs de consola de Nomad de producción que empiezan por crisalix-admin-console-alex-
+# Uso: nomad_clean_consoles [-n|--dry-run]
+nomad_clean_consoles() {
+  local dry_run=false
+  if [[ "$1" == "-n" || "$1" == "--dry-run" ]]; then
+    dry_run=true
+  fi
+
+  if ! command -v nomad >/dev/null 2>&1; then
+    echo "nomad no está instalado" >&2
+    return 1
+  fi
+
+  local prefix="crisalix-admin-console-alex-"
+  local namespace="web"
+  local nomad_addr="https://nomad.crisalix.com"
+  local token
+
+  crisalix-cli login >/dev/null || return 1
+
+  token=$(python3 -c 'import json, os; print(json.load(open(os.path.expanduser("~/.crisalix-tokens")))["nomad-token-production"]["value"]["secret_id"])') || return 1
+
+  local -a jobs
+  jobs=(${(f)"$(NOMAD_ADDR="$nomad_addr" NOMAD_TOKEN="$token" nomad job status -namespace="$namespace" \
+    | awk -v prefix="$prefix" 'substr($1, 1, length(prefix)) == prefix {print $1}')"})
+
+  if (( ${#jobs} == 0 )); then
+    echo "No hay jobs de consola para borrar."
+    return 0
+  fi
+
+  local job
+  for job in "${jobs[@]}"; do
+    if $dry_run; then
+      echo "Would purge: $job"
+    else
+      echo "Purging: $job"
+      NOMAD_ADDR="$nomad_addr" NOMAD_TOKEN="$token" nomad job stop -purge -namespace="$namespace" "$job" >/dev/null || return 1
+    fi
+  done
+}
+
 # Borra branches locales cuyo upstream en origin ya no existe ([gone])
 # Uso: gbr [-n|--dry-run]
 gbr() {
